@@ -1,0 +1,13 @@
+aws_region   = "ap-south-1"
+project_name = "lauki"
+environment  = "dev"
+
+vpc_id = "vpc-replace-me"
+
+public_subnet_ids = [
+  "subnet-replace-me",
+  "subnet-replace-me"
+]
+
+image_url         = "replace-me.dkr.ecr.ap-south-1.amazonaws.com/launki-backend:latest"
+agent_runtime_arn = "arn:aws:bedrock-agentcore:ap-south-1:account-id:runtime/runtime-name"
