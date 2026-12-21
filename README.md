@@ -8,6 +8,7 @@ The project includes:
 - An AgentCore runtime entrypoint
 - A FastAPI backend that invokes a deployed AgentCore runtime
 - Docker configuration for the backend
+- Terraform configuration for AWS networking, IAM, an Application Load Balancer, and ECS
 - The Lauki FAQ CSV (`lauki_qna.csv`) used as the retrieval knowledge base
 
 ## Project Structure
@@ -20,11 +21,22 @@ agent-core/
 ├── lauki_qna.csv               # FAQ knowledge base
 ├── pyproject.toml              # Agent project dependencies
 ├── .bedrock_agentcore.yaml     # AgentCore deployment configuration
-└── backend/
-    ├── app/main.py             # FastAPI AgentCore proxy
-    ├── requirements.txt
-    ├── Dockerfile
-    └── .env                    # Backend AWS configuration
+├── backend/
+│   ├── app/main.py             # FastAPI AgentCore proxy
+│   ├── requirements.txt
+│   ├── Dockerfile
+│   └── .env                    # Backend AWS configuration
+└── terraform/
+    ├── main.tf                 # Root module composition
+    ├── provider.tf             # AWS provider configuration
+    ├── variables.tf            # Input variables
+    ├── versions.tf             # Terraform and provider requirements
+    ├── terraform.tfvars        # Account/environment-specific values
+    └── modules/
+        ├── alb/                # Application Load Balancer resources
+        ├── ecs/                # ECS cluster, service, and task resources
+        ├── iam/                # ECS task and execution roles
+        └── networking/         # Existing VPC/subnet lookups
 ```
 
 ## Prerequisites
@@ -34,6 +46,7 @@ agent-core/
 - AWS CLI credentials and access to Amazon Bedrock AgentCore
 - A Groq API key
 - Docker (optional, for the backend container)
+- Terraform 1.6 or newer (for AWS infrastructure deployment)
 
 Check the Python version:
 
@@ -176,6 +189,39 @@ From `agent-core/backend`:
 docker build -t agentcore-backend .
 docker run --env-file .env -p 8000:8000 agentcore-backend
 ```
+
+## Deploy the Backend on AWS with Terraform
+
+The `terraform/` directory contains infrastructure for running the backend on ECS behind an Application Load Balancer. The root configuration composes modules for networking, the load balancer, IAM, and ECS and expects an existing VPC and public subnets.
+
+Required input variables include:
+
+- `aws_region`: AWS region (default: `ap-south-1`)
+- `project_name`: resource name prefix (default: `lauki`)
+- `environment`: environment name (default: `dev`)
+- `image_url`: ECR backend image URI
+- `vpc_id`: existing VPC ID
+- `public_subnet_ids`: existing public subnet IDs
+- `agent_runtime_arn`: deployed Bedrock AgentCore runtime ARN
+
+Review `terraform/terraform.tfvars` and replace account-, region-, VPC-, subnet-, ECR-, and runtime-specific values with your own. Avoid committing real account identifiers, runtime ARNs, credentials, or private infrastructure values. The same values can instead be supplied through another `.tfvars` file or environment variables.
+
+From `agent-core/terraform`, initialize and deploy:
+
+```powershell
+terraform init
+terraform validate
+terraform plan
+terraform apply
+```
+
+When finished, remove the managed infrastructure:
+
+```powershell
+terraform destroy
+```
+
+Terraform state files may contain sensitive values and can contain the deployed resource inventory. Do not commit `terraform.tfstate`, `terraform.tfstate.backup`, or credentials to source control; use remote state with appropriate locking and access controls for shared deployments.
 
 ## AWS Configuration
 
