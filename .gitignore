@@ -18,3 +18,4 @@ terraform/crash.log
 # Local Terraform variable overrides
 terraform/*.tfvars
 !terraform/*.tfvars.example
+git rm -r --cached terraform/.terraform
