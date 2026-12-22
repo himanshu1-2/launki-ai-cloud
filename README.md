@@ -9,6 +9,7 @@ The project includes:
 - A FastAPI backend that invokes a deployed AgentCore runtime
 - Docker configuration for the backend
 - Terraform configuration for AWS networking, IAM, an Application Load Balancer, and ECS
+- GitHub Actions CI/CD for building and deploying the backend to Amazon ECS
 - The Lauki FAQ CSV (`lauki_qna.csv`) used as the retrieval knowledge base
 
 ## Project Structure
@@ -21,6 +22,9 @@ agent-core/
 ├── lauki_qna.csv               # FAQ knowledge base
 ├── pyproject.toml              # Agent project dependencies
 ├── .bedrock_agentcore.yaml     # AgentCore deployment configuration
+├── .github/
+│   └── workflows/
+│       └── deploy.yml          # Build and deploy backend image to ECS
 ├── backend/
 │   ├── app/main.py             # FastAPI AgentCore proxy
 │   ├── requirements.txt
@@ -222,6 +226,47 @@ terraform destroy
 ```
 
 Terraform state files may contain sensitive values and can contain the deployed resource inventory. Do not commit `terraform.tfstate`, `terraform.tfstate.backup`, or credentials to source control; use remote state with appropriate locking and access controls for shared deployments.
+
+## CI/CD with GitHub Actions
+
+The workflow in `.github/workflows/deploy.yml` builds and deploys the FastAPI backend to Amazon ECS. It runs automatically for pushes to `main` and can also be started manually from the Actions tab using **Run workflow**.
+
+The deployment pipeline:
+
+1. Checks out the repository.
+2. Uses GitHub OIDC to assume an AWS IAM role.
+3. Verifies AWS identity and access to the configured Amazon ECR repository.
+4. Builds `backend/Dockerfile`, tags the image with the GitHub commit SHA, and pushes it to ECR.
+5. Downloads the task definition currently used by the ECS service.
+6. Updates the configured container with the new image.
+7. Registers the updated task definition and deploys it to ECS, waiting for service stability.
+
+### GitHub configuration
+
+Create the following repository variables under **Settings > Secrets and variables > Actions > Variables**:
+
+| Variable | Purpose |
+| --- | --- |
+| `AWS_REGION` | AWS region containing the ECS cluster and ECR repository |
+| `ECR_REPOSITORY` | Amazon ECR repository name |
+| `ECS_CLUSTER` | Amazon ECS cluster name |
+| `ECS_SERVICE` | Amazon ECS service name |
+| `CONTAINER_NAME` | Container name in the ECS task definition |
+
+Create this repository secret under **Settings > Secrets and variables > Actions > Secrets**:
+
+| Secret | Purpose |
+| --- | --- |
+| `AWS_ROLE_ARN` | ARN of the IAM role assumed by GitHub Actions through OIDC |
+
+The AWS IAM role must trust the GitHub repository as an OIDC principal and grant the workflow permissions for:
+
+- `sts:GetCallerIdentity`
+- ECR authentication and image push operations
+- ECS service and task-definition reads/updates and service deployment
+- Any additional permissions required by the ECS deployment actions
+
+The IAM role trust policy must be limited to the intended repository and appropriate GitHub OIDC subject, such as the `main` branch or an environment. `AWS_ROLE_ARN` should not be committed to the repository.
 
 ## AWS Configuration
 
