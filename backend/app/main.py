@@ -43,7 +43,7 @@ class ChatRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "healthy"}
+    return {"status": "healthy v2"}
 
 
 @app.post("/api/chat")
