@@ -13,15 +13,30 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check AWS role secret
+      - name: Inspect GitHub OIDC Claims
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const token = await core.getIDToken('sts.amazonaws.com');
+
+            const payload = JSON.parse(
+              Buffer.from(token.split('.')[1], 'base64url').toString()
+            );
+
+            console.log("Repository:", payload.repository);
+            console.log("Subject:", payload.sub);
+            console.log("Audience:", payload.aud);
+
+      - name: Check AWS Role ARN
         env:
           ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
         run: |
           if [ -z "$ROLE_ARN" ]; then
             echo "ERROR: AWS_ROLE_ARN is missing"
             exit 1
+          else
+            echo "SUCCESS: AWS_ROLE_ARN is configured"
           fi
-          echo "SUCCESS: AWS_ROLE_ARN is configured"
 
       - name: Authenticate with AWS
         uses: aws-actions/configure-aws-credentials@v4
@@ -30,5 +45,7 @@ jobs:
           aws-region: ap-south-1
           role-session-name: LaukiGitHubActions
 
-      - name: Verify AWS identity
-        run: aws sts get-caller-identity
+      - name: Verify AWS Identity
+        run: |
+          aws sts get-caller-identity
+
