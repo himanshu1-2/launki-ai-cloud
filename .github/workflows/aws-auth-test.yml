@@ -1,5 +1,5 @@
 
-name: Test AWS OIDC Authentication
+name: AWS OIDC Diagnostic
 
 on:
   workflow_dispatch:
@@ -10,16 +10,25 @@ permissions:
 
 jobs:
   authenticate:
-    name: Authenticate with AWS
     runs-on: ubuntu-latest
 
     steps:
-      - name: Configure AWS credentials
+      - name: Check AWS role secret
+        env:
+          ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE_ARN" ]; then
+            echo "ERROR: AWS_ROLE_ARN is missing"
+            exit 1
+          fi
+          echo "SUCCESS: AWS_ROLE_ARN is configured"
+
+      - name: Authenticate with AWS
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: ap-south-1
+          role-session-name: LaukiGitHubActions
 
       - name: Verify AWS identity
-        run: |
-          aws sts get-caller-identity
+        run: aws sts get-caller-identity
