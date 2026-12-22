@@ -13,11 +13,11 @@ permissions:
   contents: read
 
 env:
-  AWS_REGION: ap-south-1
-  ECR_REPOSITORY: launki-backend
-  ECS_CLUSTER: lauki-cluster
-  ECS_SERVICE: lauki-service
-  CONTAINER_NAME: rag-api
+ AWS_REGION: ${{ vars.AWS_REGION }}
+ ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+ ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+ ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+ CONTAINER_NAME: ${{ vars.CONTAINER_NAME }}
 
 jobs:
   deploy:
