@@ -2,20 +2,44 @@ import os
 import json
 import uuid
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import boto3
+import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+
+from .routers.product import router as products_router
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Lauki AI Backend")
 
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.product_http_client = httpx.AsyncClient(
+        timeout=httpx.Timeout(
+            5.0,
+            connect=2.0,
+        ),
+        limits=httpx.Limits(
+            max_connections=50,
+            max_keepalive_connections=20,
+        ),
+    )
+
+    try:
+        yield
+    finally:
+        await app.state.product_http_client.aclose()
+app = FastAPI(title="Lauki AI Backend",lifespan=lifespan)
+app.include_router(products_router)
 client = boto3.client(
     "bedrock-agentcore",
     region_name=os.environ["AWS_REGION"],
@@ -40,7 +64,7 @@ class ChatRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=5000)
     session_id: str | None = None
 
-
+        
 @app.get("/health")
 def health():
     return {"status": "healthy v3"}
