@@ -50,7 +50,6 @@ app = FastAPI(
 )
 
 app.include_router(products_router)
-
 client = boto3.client(
     "bedrock-agentcore",
     region_name=os.environ["AWS_REGION"],
