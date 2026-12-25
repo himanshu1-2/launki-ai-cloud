@@ -19,8 +19,6 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.product_http_client = httpx.AsyncClient(
@@ -38,7 +36,19 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         await app.state.product_http_client.aclose()
-app = FastAPI(title="Lauki AI Backend",lifespan=lifespan)
+
+#to do use env variables for the base url and other configurations
+app = FastAPI(
+    title="Lauki AI Backend",
+    lifespan=lifespan,
+    servers=[
+        {
+            "url": os.getenv("CLOUDFRONT_URL", "https://dvw5c2hf10gx0.cloudfront.net"),
+            "description": "Lauki API via CloudFront",
+        }
+    ],
+)
+
 app.include_router(products_router)
 client = boto3.client(
     "bedrock-agentcore",
@@ -64,7 +74,7 @@ class ChatRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=5000)
     session_id: str | None = None
 
-        
+
 @app.get("/health")
 def health():
     return {"status": "healthy v3"}
@@ -82,9 +92,11 @@ def chat(request: ChatRequest):
             qualifier=AGENT_ENDPOINT_QUALIFIER,
             contentType="application/json",
             accept="application/json",
-            payload=json.dumps({
-                "prompt": request.prompt,
-            }).encode("utf-8"),
+            payload=json.dumps(
+                {
+                    "prompt": request.prompt,
+                }
+            ).encode("utf-8"),
         )
 
         try:
